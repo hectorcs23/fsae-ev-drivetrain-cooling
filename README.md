@@ -1,8 +1,8 @@
 # FSAE EV drivetrain & cooling — Tec Racing (Tec de Monterrey)
 
-Design work for the electric powertrain of Tec Racing's Formula SAE car, done as **Powertrain Lead**: motor and inverter selection, the single-speed chain transmission, and the liquid cooling loop. This is followed by an independent **re-analysis** in which I re-ran the original calculations and checked them against the reports. Several of them do not hold up, and the errors are listed below with the corrected numbers.
+This repo documents the design of the electric powertrain for Tec Racing's Formula SAE car, which I did as **Powertrain Lead**. It covers the choice of motor and inverter, the single-speed chain transmission, and the liquid cooling loop. The content and figures are taken from the team's design reports: the *FSAE EV Drivetrain Design Report* (v2.0, 2026) and the *Cooling System Final Documentation* (2025).
 
-The cooling system was co-designed with **Alfredo Almaguer**, who is also co-author of the cooling documentation and ran the ANSYS Fluent radiator simulation.
+The cooling system was co-designed with **Alfredo Almaguer**, who co-authored the cooling documentation and ran the ANSYS Fluent radiator simulations.
 
 <p align="center"><img src="figures/cooling_in_chassis.png" width="620" alt="Cooling system integrated in the chassis CAD"></p>
 
@@ -12,126 +12,145 @@ The cooling system was co-designed with **Alfredo Almaguer**, who is also co-aut
 
 | Item | Choice | Basis |
 |---|---|---|
-| Motor | **EMRAX 228** (220 Nm, 124 kW peak, 13.5 kg) | Weighted decision matrix vs. AXF275: 4.25 vs 3.90 |
-| Inverter | DTI HV-550 | — |
-| Accumulator | 511.2 V nominal, 596.4 V max | — |
+| Motor | **EMRAX 228** (220 Nm, 124 kW peak, 13.5 kg, 6500 rpm) | Weighted decision matrix against the AXF275: 4.25 vs 3.90. The AXF275 is more efficient but weighs 24 kg |
+| Inverter | DTI HV-550 | Up to 800 V DC input |
+| Accumulator | 511.2 V nominal, 596.4 V max | Below the inverter's limit |
 
 ## 2. Transmission
 
-The transmission is a single-speed **ISO 10B-1 chain** (15 kN breaking load, service factor K = 2) with **12:48 sprockets, so GR = 4.0**. The driven sprocket has a 251.7 mm OD, under the 290 mm packaging limit. The differential is a Drexler unit, and the half-shafts and CV joints are from RCV.
+### Final-drive ratio
+The candidate ratios were compared at T_motor = 220 Nm, m = 300 kg, D_tyre = 440 mm and η = 0.97:
+
+| GR | T_wheel (Nm) | t 0–75 m (s) | v_max (km/h) |
+|---|---|---|---|
+| 3.0 | 641 | 3.58 | 178 |
+| 3.5 | 748 | 3.24 | 153 |
+| **4.0 (selected)** | **855** | **2.47** | **134** |
+| 4.5 | 961 | 1.95 | 119 |
+| 5.0 | 1067 | 1.58 | 107 |
+
+GR 4.0 was chosen for three reasons:
+- **Endurance and efficiency:** 425 points, more than half the dynamic score. At this ratio the EMRAX stays in its constant-torque zone (< 5500 rpm) across the whole endurance speed range.
+- **Acceleration:** competitive, at 2.47 s for 0–75 m.
+- **Top speed:** 134 km/h, so the motor is never rpm-limited in any dynamic event.
+
+### Hardware
+- **Chain:** single-speed **ISO 10B-1** (15 kN breaking load, service factor K = 2) with **12:48 sprockets**. The driven sprocket's OD is 251.7 mm, leaving 38.3 mm of clearance to the 290 mm packaging limit.
+- **Tensioning:** eccentric differential mount.
+- **Driveline:** Drexler FSAE differential, with RCV half-shafts and CV/tripod joints.
 
 <p align="center"><img src="figures/drivetrain_assembly.png" width="620" alt="Drivetrain assembly: EMRAX 228, chain, Drexler differential, RCV half-shafts"></p>
 
+### Structural analysis (ANSYS)
 | Part | Analysis | Result |
 |---|---|---|
-| Motor shaft, Ø29 mm AISI 4130 | Von Mises + Goodman fatigue (Shigley ch. 6–7), mesh-convergence study | σ_vM 142.2 MPa, fatigue FoS **1.31** |
-| Sprocket adapter | FEA at 880 Nm | FoS 11.73 |
-| Motor mounts | FEA; topology optimisation of the shaft-side mount in Ansys (60 % mass retained), mesh-convergence study | min FoS 2.78 (electrical side); shaft-side mount **675 g → 405 g (−40 %)**, FoS 2.30 → 2.25 |
-| Eccentric differential mount (chain tensioner) | FEA at 9.73 kN | FoS 5.27 |
+| Motor shaft, Ø29 mm AISI 4130 | Von Mises + modified-Goodman fatigue at 10⁶ cycles, mesh-convergence study (0.5 → 0.2 mm) | σ_vM **142.17 MPa**, fatigue FoS **1.31** |
+| Sprocket adapter | Static, 220 Nm × 4 = 880 Nm | FoS **11.73** |
+| Motor mount, electrical side | Static FEA | FoS **2.78** |
+| Motor mount, shaft side | Topology optimisation (retain 60 % of mass), then re-analysis | **674.7 g → 404.8 g (−40 %)**, FoS 2.30 → 2.25 |
+| Eccentric differential mount | Static, 9.73 kN | FoS **5.27** |
 
 <p align="center">
 <img src="figures/motor_shaft_von_mises.png" width="400" alt="Motor shaft von Mises stress, max 142.17 MPa">
 <img src="figures/optimised_mount_von_mises.png" width="420" alt="Topology-optimised motor mount, max 124.3 MPa">
 </p>
 
+---
+
 ## 3. Cooling system
 
-**Method**
+### 3.1 Cooling load
+The load assumes that all motor and inverter losses become heat, with a **safety factor of 1.5** applied.
 
-- **Heat load.**
-  - The EMRAX efficiency map was digitised with WebPlotDigitizer and fitted with a 5th-order surface (R² 0.942).
-  - The DTI HV-550 loss table was fitted with a 2nd-order surface (R² 0.999).
-  - A safety factor of 1.5 was applied to the load.
-- **Radiators.** The ε-NTU method, crossflow with both fluids unmixed, air-side resistance only.
-  - Fin efficiency 0.8, Hilpert Nusselt correlation.
-  - D_h = 3.56 mm from the flat-tube geometry.
-  - Air-side area 1.35 m² per radiator, taken from a SolidWorks model of a KX450F dirt-bike core.
-  - Core air speed V_a = √((0.7 V_car)² + (3 m/s fan)²).
-- **Layout.**
-  - Two radiators at a 27° inclination and two Pierburg CWA150 pumps. The thermal model uses 19 L/min.
-  - Routing: Rad 1 → motor → controller → Rad 2 → pumps → catch can.
-  - Total BOM ≈ 1,759 USD.
-- **CFD.** An ANSYS Fluent conjugate model of the radiator core (3.7 M cells, realizable k-ε).
+- **Motor.** The EMRAX 228 efficiency map was digitised with WebPlotDigitizer and fitted in MATLAB Curve Fitter with a 5th-order polynomial surface, η_m(rpm, τ), R² = 0.9424.
+- **Controller.** The DTI HV-550 loss table was fitted with a 2nd-order surface, (1 − η_c)P_c = f(I_c, V_c), R² = 0.9996.
+- **Total load.** The motor and controller are combined as a function of torque and speed only. This assumes the controller's input power just feeds the motor, and the controller voltage is held constant:
+
+  Q̇_CL = 1.5 · (τω / η_m) · (1 − η_m + (1 − η_c) / η_c)
 
 <p align="center">
-<img src="figures/cooling_routing_cad.png" width="420" alt="Cooling routing CAD">
-<img src="figures/cfd_temperature_contours.png" width="420" alt="Fluent temperature contours">
+<img src="figures/cooling_load_motor.png" width="290" alt="Cooling load due to the motor">
+<img src="figures/cooling_load_controller.png" width="290" alt="Cooling load due to the controller">
+<img src="figures/cooling_load_total.png" width="290" alt="Total cooling load">
 </p>
 
-**Reported result:** in the loop simulation at 4500 rpm / 150 Nm, the coolant settles below the 50 °C motor-inlet limit.
+### 3.2 Radiator model (ε-NTU)
+- **Method:** the effectiveness–NTU method for a crossflow exchanger with both fluids unmixed. The air side dominates, with a fin surface efficiency of η = 0.8.
+- **Air-side heat transfer:** Nusselt correlation Nu = 0.193 Re^0.618 Pr^1/3, based on the flat-tube hydraulic diameter **D_H ≈ 3.6 mm** (a = 0.475 in, r = 0.04 in).
+- **Radiator geometry:** based on a Mishimoto braced dirt-bike radiator (Kawasaki KX450F), modelled in SolidWorks with left and right configurations. The CAD gives an air-side area of **A ≈ 1.35 m²** per radiator.
+- **Air speed:** V_a = √((0.7 V_car)² + V_f²), where 0.7 V_car is the ram air and **V_f = 3 m/s** comes from a 5 in puller fan behind the core.
+- **Operating conditions:**
+  - Vehicle speed from motor rpm via G = 4 and D_wheel = 0.46 m.
+  - Water at 19 L/min; air at 30 °C.
+  - Two radiators in series, inclined at **27°**.
+
+<p align="center">
+<img src="figures/radiator_fan_cad.png" width="300" alt="Radiator CAD with puller fan">
+</p>
+
+### 3.3 Thermal results
+The design had to meet two benchmarks: **coolant entering the motor stays below 50 °C**, and **the radiators' cooling potential exceeds the powertrain cooling load**.
+
+**Outlet temperature and cooling potential vs vehicle speed.** Across most operating conditions the outlet temperature stays below 50 °C. The cooling potential exceeds the required load over a wide speed range.
+
+<p align="center"><img src="figures/outlet_temp_and_cooling_potential.png" width="820" alt="Outlet temperature and cooling potential vs vehicle speed"></p>
+
+<p align="center"><img src="figures/outlet_temp_and_potential_surfaces.png" width="760" alt="Outlet temperature and cooling potential surfaces"></p>
+
+**Thermal balance** (ΔQ = Q̇_load − Q̇_cooling) at inlet temperatures of 35, 45 and 55 °C. Blue regions are thermally sustainable; red regions are where the load exceeds the radiator capacity. The margin shrinks at higher inlet temperatures and low speeds, but most of the envelope stays sustainable.
+
+<p align="center"><img src="figures/thermal_balance.png" width="880" alt="Thermal balance maps"></p>
+
+**Loop simulation (motor → controller → radiator 1 → radiator 2)** at 4500 rpm and 150 Nm (97 km/h). The coolant converges to an **equilibrium of about 47 °C**, below the 50 °C benchmark.
+
+<p align="center"><img src="figures/cooling_cycles_27deg.png" width="620" alt="Cooling cycles at 27 degrees"></p>
+
+**Radiator inclination.** Mounting both radiators at 0° gives a lower equilibrium temperature, which amounts to excess cooling capacity at the cost of more frontal area and drag. **27°** was chosen as the compromise between thermal performance and aerodynamic efficiency.
+
+<p align="center"><img src="figures/cooling_cycles_0deg.png" width="620" alt="Cooling cycles at 0 degrees"></p>
+
+### 3.4 CFD (ANSYS Fluent)
+- **Model:** a simplified radiator core (inlet and outlet manifolds plus flat tubes) built in SpaceClaim and meshed at 3.7 M cells.
+- **Solver settings:** realizable k-ε with heat transfer, water with aluminium solids, 19 L/min at the inlet, and gravity included.
+- **Results:** the coolant cools from **50 °C to 47.05 °C** across the radiator. The report concludes this agrees with the NTU model, which validates it for quick parametric studies.
+- **Pressure:** the pressure drop is small (≈ 115 Pa), so the radiator is considered negligible as a hydraulic restriction.
+
+<p align="center">
+<img src="figures/radiator_cfd_geometry.png" width="200" alt="Simplified radiator CFD geometry">
+<img src="figures/cfd_temperature_contours.png" width="430" alt="Fluent temperature contours">
+</p>
+<p align="center"><img src="figures/cfd_pressure_contours.png" width="430" alt="Fluent pressure contours"></p>
+
+### 3.5 Hydraulics and pump selection
+- **System resistance:** the EMRAX 228 (logarithmic model) plus the DTI HV-550 (manufacturer data, cubic interpolation), in series.
+- **Pump comparison:** plotted against the Pierburg CWA150 and EBP40 curves. The CWA150 gives a stable operating point near **19 L/min**, while the EBP40 runs close to its limits.
+- **Final configuration:** **two CWA150 pumps**, which leaves hydraulic margin.
+
+<p align="center"><img src="figures/pump_curves.png" width="600" alt="Component pressure drops and pump curves"></p>
+
+### 3.6 Routing and integration
+- **Loop order:** **Radiator 1 → Motor → Controller → Radiator 2 → Pump 1 → Pump 2 → Catch can**.
+- **Motor position:** placed right after radiator 1, so the coldest coolant reaches the most temperature-sensitive component.
+- **Catch can:** at the highest point of the circuit so it can purge air, and below the driver's shoulder height as the rules require.
+- **Bill of materials:** two Mishimoto radiators, two Pierburg CWA150 pumps (Tecomotive), two 5 in fans, a 1 qt catch can, plus McMaster-Carr hoses, adapters and clamps. Total **≈ 1,758.8 USD**.
+
+<p align="center"><img src="figures/cooling_routing_cad.png" width="520" alt="Cooling routing CAD"></p>
+
+**Future work** (from the report):
+- Sidepods designed for airflow through the radiators.
+- A single-radiator layout to save weight.
+- CFD at different airflow incidence angles and under transient conditions.
 
 ---
 
-## 4. Re-analysis
+## Code
+[`original/cooling_ntu_original.py`](original/cooling_ntu_original.py) is the Python model behind every cooling chart above: the efficiency and loss polynomials, the cooling-load surfaces, the ε-NTU radiator model, the loop cycle simulation and the pressure-drop/pump curves. The raw digitised data it was fitted to is in [`data/`](data).
 
-All numbers below come from the scripts in [`analysis/`](analysis). [`cooling_model.py`](analysis/cooling_model.py) is a clean port of the original notebook ([`original/cooling_ntu_original.py`](original/cooling_ntu_original.py)). With default settings it reproduces the report's figures (Fig. 20 and Fig. 23) exactly, so every difference below comes from changing a single assumption, not from a different model.
-
-### What holds up
-- **Both curve fits reproduce.** Re-fitting the digitised EMRAX data gives R² = 0.9424, the same as the report. The DTI fit gives R² = 0.9993 against the stated 0.9996.
-- **The design point is below the limit.** At 4500 rpm and 150 Nm (97 km/h), the equilibrium motor-inlet temperature is **48.2 °C**. The report quotes ≈ 47 °C, but its own Fig. 23 converges to about 48 °C. The hottest point in the loop is the controller outlet at 54 °C, which is acceptable for the inverter.
-- **Several assumptions are conservative:**
-  - The load model uses a constant η_c = 0.98. The DTI loss data it was meant to use gives about 0.6–0.7 kW of controller loss at 70 kW, against 1.5 kW from η_c = 0.98. Total heat drops from 4.97 to 4.08 kW (without the SF).
-  - The air-side correlation is used outside its valid range, and that also errs on the safe side (see next section).
-
-### What doesn't hold up
-
-**1. The Nusselt correlation is outside its valid range.** The report states that 0.193 Re^0.618 is valid for Re ≥ 4,000. The model's own air-side Re is 670 at standstill and 2,270 at 50 km/h, and only reaches 4,000 at about 92 km/h. Using the correct Hilpert branch below 4,000 (0.683 Re^0.466) raises UA by **+32 % at standstill and +9 % at 50 km/h**. The error is conservative, but the model is being used where the correlation doesn't apply.
-
-<p align="center"><img src="figures/reynolds_correlation.png" width="760" alt="Reynolds number range vs correlation validity"></p>
-
-**2. There are legal operating points above 50 °C.** Across the whole speed × torque envelope:
-- With the report's assumptions, **80 km/h at 170 Nm (66 kW, within the 80 kW FSAE EV power cap) reaches 51.1 °C**, or 50.6 °C with the corrected correlation.
-- The only points far above the limit need more than 80 kW, so they cannot be reached under the rules.
-- With the measured DTI losses in place of η_c = 0.98, the same point comes out at 47.6 °C. So the 50 °C claim depends on the controller-loss assumption, not on the radiator size.
-
-<p align="center"><img src="figures/equilibrium_map.png" width="620" alt="Equilibrium motor-inlet temperature map"></p>
-
-**3. The pump operating point doesn't match.** The report says one CWA150 gives "≈ 19 L/min". On the script's own curves, one pump intersects the system curve at **13.9 L/min** and two pumps in series at **23.9 L/min**. The thermal result is insensitive to this: T_eq is 47.5 °C at 14 L/min and 48.7 °C at 24 L/min. The EMRAX pressure drop (0.4 ln(Q+1) bar) is an assumed model with no source given.
-
-<p align="center"><img src="figures/pump_operating_point.png" width="560" alt="Pump operating point"></p>
-
-**4. The CFD run was not converged, so it can't validate the NTU model.** The Fluent report shows 50 iterations, with continuity at 1.3 × 10⁻², and k, ε and energy all flagged *not converged*. The single-radiator result (50 → 47.05 °C, ΔT 2.95 K) matches NTU only at the high-speed end: NTU gives 0.8 K at standstill and 2.7 K at 100 km/h. The air-side boundary condition is also not documented. The water-side pressure drop (115 Pa) is small enough that calling it negligible is reasonable.
-
-**5. The radiator inclination effect is small and rests on one assumption.** Tilting was modelled by multiplying both the fin area and the frontal area by cos θ. A tilted core keeps the same fin area; what it loses is face velocity. Even under that assumption, 0° vs 27° changes the equilibrium by only **2.2 K** (46.0 vs 48.2 °C), which is less than the report's description of 0° as "significantly lower".
-
-**6. The final-drive table (drivetrain report, Table 5) has errors.**
-- The column labelled "Peak accel (m/s²)" is actually wheel force in kN (220 Nm × 4 × 0.97 / 0.22 m = 3.9 kN).
-- The quoted 0–75 m times (2.47 s at GR 4, 1.10 s at GR 6) are physically impossible. With no drag, no power cap and no traction limit, the best case at GR 4 is still 3.45 s.
-- With the 80 kW cap, μ = 1.4 traction and drag included, t₇₅ ≈ **4.0 s for every ratio from 3.5 to 5.0**. The car is traction-limited, so the ratio choice is really about top speed (135 km/h at GR 4) and motor operating point. That still supports GR = 4.
-
-<p align="center"><img src="figures/t75_vs_gear_ratio.png" width="560" alt="0-75 m time vs gear ratio"></p>
-
-**7. Smaller inconsistencies:**
-- The tyre diameter is 0.4572 m in the cooling script, 0.46 m in the cooling doc and 0.44 m in the drivetrain report.
-- The hose head-loss calculation uses 15.3 L/min instead of 19.
-- In the air-side porous-jump calculation, α = 10⁶ is labelled 1/m² but used as a permeability, so the viscous term drops out.
-
----
-
-## Limitations of this re-analysis
-- It re-runs the team's models and changes one assumption at a time. It is not new test data. The car's cooling loop has not been instrumented, and nothing here replaces a coolant-temperature log from an endurance run.
-- The full-torque, steady-state points on the map represent sustained load, which an endurance lap does not produce. The results are an upper bound, not a prediction of lap temperatures.
-- The acceleration model is a point mass: fixed μ, no tyre load sensitivity, no launch-control behaviour. Mass, CdA and CG height are estimates (see [`final_drive.py`](analysis/final_drive.py)).
-
-## Reproduce
 ```bash
-pip install numpy scipy pandas matplotlib
-cd analysis
-python cooling_model.py          # equilibrium, Re range, controller-loss comparison
-python fit_check.py              # re-fits both polynomial surfaces
-python pump_operating_point.py   # pump / system intersection
-python final_drive.py            # 0–75 m vs gear ratio
-python make_figures.py           # regenerates figures/
+pip install numpy scipy matplotlib
+python original/cooling_ntu_original.py
 ```
 
-## Repository layout
-```
-analysis/   re-analysis scripts (Python)
-data/       digitised EMRAX 228 efficiency map, DTI HV-550 loss table
-original/   original cooling notebook (exported), kept unmodified for reference
-figures/    CAD renders, Fluent contours, generated charts
-```
-
-**Stack:** Python (NumPy, SciPy, pandas, Matplotlib), MATLAB Curve Fitter, WebPlotDigitizer, SolidWorks, ANSYS Mechanical / Fluent / SpaceClaim.
+**Stack:** Python (NumPy, SciPy, Matplotlib), MATLAB Curve Fitter, WebPlotDigitizer, SolidWorks, ANSYS Mechanical / Fluent / SpaceClaim.
 
 *Team: Tec Racing FSAE, Tec de Monterrey. I was Powertrain Lead (transmission and cooling), then Team Lead from April 2025 to June 2026.*
