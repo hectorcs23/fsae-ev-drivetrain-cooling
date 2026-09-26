@@ -2,7 +2,7 @@
 
 This repo documents the design of the electric powertrain for Tec Racing's Formula SAE car, which I did as **Powertrain Lead**. It covers the choice of motor and inverter, the single-speed chain transmission, and the liquid cooling loop. The content and figures are taken from the team's design reports: the *FSAE EV Drivetrain Design Report* (v2.0, 2026) and the *Cooling System Final Documentation* (2025).
 
-The cooling system was co-designed with **Alfredo Almaguer**, who co-authored the cooling documentation and ran the ANSYS Fluent radiator simulations.
+The cooling system was co-designed with **Alfredo Almaguer**, who co-authored the cooling documentation.
 
 <p align="center"><img src="figures/cooling_in_chassis.png" width="620" alt="Cooling system integrated in the chassis CAD"></p>
 
